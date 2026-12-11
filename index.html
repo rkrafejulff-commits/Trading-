@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Target Plan Calculator</title>
+<meta name="claude:search" content="A target plan calculator and daily tracker. Enter a starting capital, a target amount and number of days, and it builds a day by day compounding plan with daily stake, daily profit target and tick boxes to mark each day done. Green card style, works on phone.">
+<style>
+:root{--bg:#f4f7f6;--card:#0f6e56;--row:#13826a;--text:#fff;--muted:#9fe1cb;--gold:#ffd166;--btn:#0b5240;--warn:#ffb4a2;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111815}}
+:root[data-theme="dark"]{--bg:#111815}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px}
+.card{max-width:520px;margin:0 auto;background:var(--card);color:var(--text);border-radius:24px;padding:22px 16px}
+h1{margin:0 0 2px;font-size:1.8rem}
+.sub{margin:0 0 14px;color:var(--muted);font-size:.9rem}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:4px}
+input{width:100%;padding:10px;border-radius:10px;border:0;font-size:1rem;background:#fff;color:#111}
+.sum{background:var(--btn);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.92rem;line-height:1.5}
+.warn{color:var(--warn)}
+.stat{display:flex;justify-content:space-between;margin:12px 0 6px;font-weight:700}
+.prog{height:12px;background:var(--btn);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.prog div{height:100%;width:0;background:var(--gold);transition:width .3s}
+.hd,.day{display:grid;grid-template-columns:44px 1fr 1fr 1fr;gap:6px;align-items:center;padding:8px 10px}
+.hd{color:var(--muted);font-size:.78rem;font-weight:700}
+.day{border-radius:10px;cursor:pointer;font-variant-numeric:tabular-nums;user-select:none}
+.day:nth-child(even){background:var(--row)}
+.day .n{font-weight:700}
+.day .t{color:var(--muted);font-size:.85rem}
+.day.done{background:#0a4a3a;opacity:.75}
+.day.done .n::after{content:" ✓";color:var(--gold)}
+.day.done .c{text-decoration:line-through}
+.day.k{outline:2px solid var(--gold)}
+.foot{margin-top:14px;color:var(--muted);font-size:.82rem;line-height:1.5}
+button{margin-top:12px;background:var(--btn);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:.9rem}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f6e56">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+<div class="card" id="auth">
+  <h1 id="atitle">Account khulo</h1>
+  <p class="sub" id="asub">Notun account banao, tarpor plan page ashbe</p>
+  <div class="form" style="grid-template-columns:1fr">
+    <div><label for="au">Username</label><input id="au" type="text" autocomplete="username" autocapitalize="none"></div>
+    <div><label for="ap">Password (kompokkhe 4 okkhor)</label><input id="ap" type="password" autocomplete="current-password"></div>
+  </div>
+  <div class="sum warn" id="amsg" style="display:none"></div>
+  <button id="ago" style="width:100%">Account khulo</button>
+  <button id="aswitch" style="width:100%;background:transparent;border:1px solid var(--muted)">Account ache? Login koro</button>
+  <div class="foot">Ei account shudhu ei phone/browser-e save thake. Password bhule gele ber kora jabe na. Eta shudhu alada hishab rakhar jonno, beshi gopon kichu likho na.</div>
+</div>
+<div class="card" id="app" style="display:none">
+  <div class="stat" style="margin-top:0"><span>Hello, <span id="who"></span></span><button id="logout" style="margin:0;padding:6px 10px">Logout</button></div>
+  <h1>Target Plan</h1>
+  <p class="sub">Capital ar target dao, plan auto toiri hobe</p>
+  <div class="form">
+    <div><label for="a">Shuru-r capital ($)</label><input id="a" type="number" inputmode="decimal" value="50" min="1"></div>
+    <div><label for="b">Target ($)</label><input id="b" type="number" inputmode="decimal" value="200" min="1"></div>
+    <div><label for="d">Koto din-e</label><input id="d" type="number" inputmode="numeric" value="30" min="1" max="365"></div>
+    <div><label for="s">Stake (% capital)</label><input id="s" type="number" inputmode="decimal" value="3" min="0.5" max="10" step="0.5"></div>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="stat"><span id="cnt"></span><span id="cur"></span></div>
+  <div class="prog"><div id="bar"></div></div>
+  <div class="hd"><span>Din</span><span>Capital</span><span>Stake</span><span>Target</span></div>
+  <div id="list"></div>
+  <div class="foot">Din-er upor tap korle tick hobe. Target hole sathe sathe stop. Loss hole oi din stop, stake barano jabe na. Eta shudhu hishab, profit-er guarantee na. Age demo-te test koro.</div>
+  <button id="reset">Tick reset</button>
+  <button id="sure" style="display:none">Sure? Abar tap koro</button>
+</div>
+<script>
+var KEY="tp_v1",st={a:50,b:200,d:30,s:3,done:{}};
+function loadState(){st={a:50,b:200,d:30,s:3,done:{}};try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(o&&o.a)st=o}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function fmt(x){return "$"+x.toFixed(1)}
+function load(){$("a").value=st.a;$("b").value=st.b;$("d").value=st.d;$("s").value=st.s}
+function render(){
+  var a=+st.a,b=+st.b,d=Math.round(+st.d),s=+st.s;
+  if(!(a>0)||!(b>0)||!(d>=1)||!(s>0)){$("sum").textContent="Sothik number dao.";$("list").innerHTML="";return}
+  if(d>365)d=365;
+  var r=Math.pow(b/a,1/d),pct=(r-1)*100,cap=a,days=[];
+  for(var i=1;i<=d;i++){var end=i===d?b:a*Math.pow(r,i);days.push({i:i,start:cap,end:end,p:end-cap});cap=end}
+  var warn="";
+  if(b<=a)warn='<br><span class="warn">Target capital-er cheye boro hote hobe.</span>';
+  else if(pct>6)warn='<br><span class="warn">Protidin '+pct.toFixed(1)+'% onek beshi risky. Din barale target soja hobe.</span>';
+  $("sum").innerHTML=fmt(a)+" → "+fmt(b)+" · "+d+" din · "+(b/a).toFixed(1)+"x<br>Protidin ~"+pct.toFixed(1)+"% compound"+warn;
+  var n=0,last=0,nxt=null,h="";
+  days.forEach(function(x){if(st.done[x.i]){n++;last=x.i}});
+  for(var j=0;j<days.length;j++){if(!st.done[days[j].i]){nxt=days[j];break}}
+  days.forEach(function(x){
+    var c="day"+(st.done[x.i]?" done":"")+(nxt&&nxt.i===x.i?" k":"");
+    h+='<div class="'+c+'" data-i="'+x.i+'"><span class="n">'+x.i+'</span><span class="c">'+fmt(x.end)+'</span><span class="t">'+fmt(x.start*s/100)+'</span><span class="t">+'+fmt(x.p)+'</span></div>';
+  });
+  $("list").innerHTML=h;
+  $("cnt").textContent=n+"/"+d+" din done";
+  $("cur").textContent=fmt(last?days[last-1].end:a);
+  $("bar").style.width=(n/d*100)+"%";
+}
+["a","b","d","s"].forEach(function(id){
+  $(id).addEventListener("input",function(){
+    var v=this.value;
+    if(id==="a"||id==="b"||id==="d")st.done={};
+    st[id]=v;save();render();
+  });
+});
+$("list").addEventListener("click",function(e){
+  var el=e.target.closest(".day");if(!el)return;
+  var i=el.getAttribute("data-i");
+  if(st.done[i])delete st.done[i];else st.done[i]=1;
+  save();render();
+});
+$("reset").addEventListener("click",function(){this.style.display="none";$("sure").style.display="inline-block"});
+$("sure").addEventListener("click",function(){st.done={};save();render();this.style.display="none";$("reset").style.display="inline-block"});
+var users={},mode="signup",sess=null;
+try{users=JSON.parse(localStorage.getItem("tp_users")||"{}")||{}}catch(e){}
+function hash(p){return crypto.subtle.digest("SHA-256",new TextEncoder().encode("tp:"+p)).then(function(h){return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function msg(t){var m=$("amsg");m.textContent=t;m.style.display=t?"block":"none"}
+function setMode(m){mode=m;msg("");$("atitle").textContent=m==="signup"?"Account khulo":"Login koro";$("asub").textContent=m==="signup"?"Notun account banao, tarpor plan page ashbe":"Username ar password dao";$("ago").textContent=m==="signup"?"Account khulo":"Login";$("aswitch").textContent=m==="signup"?"Account ache? Login koro":"Notun account khulbo"}
+function enter(u){KEY="tp_v1_"+u;loadState();load();render();$("auth").style.display="none";$("app").style.display="block";$("who").textContent=u;try{localStorage.setItem("tp_session",u)}catch(e){}}
+$("aswitch").addEventListener("click",function(){setMode(mode==="signup"?"login":"signup")});
+$("ago").addEventListener("click",function(){
+  var u=$("au").value.trim().toLowerCase(),p=$("ap").value;
+  if(u.length<3){msg("Username kompokkhe 3 okkhor.");return}
+  if(p.length<4){msg("Password kompokkhe 4 okkhor.");return}
+  hash(p).then(function(h){
+    if(mode==="signup"){
+      if(users[u]){msg("Ei username ache. Login koro.");return}
+      users[u]=h;try{localStorage.setItem("tp_users",JSON.stringify(users))}catch(e){}
+      enter(u);
+    }else{
+      if(!users[u]||users[u]!==h){msg("Username ba password bhul.");return}
+      enter(u);
+    }
+    $("ap").value="";
+  });
+});
+$("logout").addEventListener("click",function(){try{localStorage.removeItem("tp_session")}catch(e){}$("app").style.display="none";$("auth").style.display="block";setMode("login")});
+try{sess=localStorage.getItem("tp_session")}catch(e){}
+if(Object.keys(users).length)setMode("login");
+if(sess&&users[sess])enter(sess);
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+</script>
+</body>
+</html>
